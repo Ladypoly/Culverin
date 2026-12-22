@@ -8,7 +8,12 @@ on:
     tags: [ 'v*' ]
   pull_request:
     branches: [ master ]
-  workflow_dispatch: #
+  workflow_dispatch:
+    inputs:
+      skip_mac:
+        description: "No macOS legs (mac_arm_on_intel.yml builds that wheel without an arm64 runner)"
+        type: boolean
+        default: false
 
 jobs:
   # build Jolt once per platform
@@ -19,7 +24,7 @@ jobs:
       # One platform failing (e.g. no macOS runner available) must not cancel the others.
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest, macos-latest]
+        os: ${{ fromJSON(inputs.skip_mac && '["windows-latest", "ubuntu-latest"]' || '["windows-latest", "ubuntu-latest", "macos-latest"]') }}
     outputs:
       jolt-hash: ${{ steps.jolt_hash.outputs.hash }}
     steps:
@@ -152,7 +157,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest, macos-latest]
+        os: ${{ fromJSON(inputs.skip_mac && '["windows-latest", "ubuntu-latest"]' || '["windows-latest", "ubuntu-latest", "macos-latest"]') }}
 
     steps:
       - name: Checkout code
