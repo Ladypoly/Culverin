@@ -1381,13 +1381,19 @@ static PhysicsWorldCompoundPart *ParseCompoundParts(PyObject *parts, size_t *out
     uint32_t material_id = 0;
     float friction       = -1.0f;  // -1 = unset: material, else Jolt default 0.2
     float restitution    = -1.0f;
+    int motion_type      = 0;      // static, or kinematic for a moving collider
 
     const ParseResult parsed =
         self->parsers->mesh.Parse(args, PyVectorcall_NARGS(nargsf), kwnames, o_pos, o_rot, o_verts,
                                    o_indices, user_data, cat, mask, material_id, friction,
-                                   restitution);
+                                   restitution, motion_type);
     if (!parsed) {
         RaiseParseError(parsed.error());
+        return nullptr;
+    }
+    if (motion_type != std::to_underlying(MotionType::Static) &&
+        motion_type != std::to_underlying(MotionType::Kinematic)) {
+        PyErr_SetString(PyExc_ValueError, "A mesh body must be static or kinematic");
         return nullptr;
     }
     if (friction != -1.0f && !ValidateFinite("friction", friction)) {
@@ -1450,7 +1456,8 @@ static PhysicsWorldCompoundPart *ParseCompoundParts(PyObject *parts, size_t *out
         const AllowThreads allow;
         status = self->physics.CreateMeshBody({packed_vertices.data(), vertex_count * 3},
         {index_data, triangle_count * 3}, JPH::RVec3(px, py, pz), JPH::Quat(rx, ry, rz, rw), cat,
-        mask, user_data, resolved.friction, resolved.restitution, material_id);
+        mask, user_data, resolved.friction, resolved.restitution, material_id,
+        static_cast<MotionType>(motion_type));
     }
     if (!status && status.error().Code().Is(WorldCreationError::InvalidMeshIndex)) {
         return PyErr_Format(PyExc_ValueError, "Mesh index out of range");

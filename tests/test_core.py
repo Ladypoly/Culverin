@@ -1778,6 +1778,28 @@ class TestComplexShapes(CulverinTestCase):
         world.step(0)
         self.assertTrue(world.is_alive(mesh))
 
+    def test_mesh_body_kinematic(self) -> None:
+        """A kinematic mesh carries what lies on it and pushes what is in its way (pd2.8)."""
+        world = culverin.PhysicsWorld(settings={"gravity": (0, -9.81, 0), "max_bodies": 16})
+        verts = array.array("f", [-5, 0, -5, 5, 0, -5, 5, 0, 5, -5, 0, 5])
+        mesh = world.create_mesh_body(pos=(0, 0, 0), rot=(0, 0, 0, 1), vertices=verts,
+                                      indices=array.array("I", [0, 2, 1, 0, 3, 2]), friction=1.0,
+                                      motion=culverin.MOTION_KINEMATIC)
+        box = world.create_body(pos=(0, 0.25, 0), size=(0.25, 0.25, 0.25), shape=culverin.SHAPE_BOX,
+                                motion=culverin.MOTION_DYNAMIC, mass=1.0, friction=1.0)
+        world.step(0)
+        self.assertEqual(world.get_motion_type(mesh), culverin.MOTION_KINEMATIC)
+        for _ in range(480):
+            world.set_linear_velocity(mesh, 1.0, 0.5, 0.0)
+            world.step(1 / 240)
+        x, y, _z = world.get_position(box)
+        self.assertAlmostEqual(world.get_position(mesh)[0], 2.0, delta=0.02)
+        self.assertAlmostEqual(x, 2.0, delta=0.1)
+        self.assertAlmostEqual(y, 1.25, delta=0.05)
+        with self.assertRaisesRegex(ValueError, "static or kinematic"):
+            world.create_mesh_body(pos=(0, 0, 0), rot=(0, 0, 0, 1), vertices=verts,
+                                   indices=array.array("I", [0, 2, 1]), motion=culverin.MOTION_DYNAMIC)
+
     def test_convex_hull_convex_radius(self) -> None:
         # The convex radius rounds corners *inside* the hull for collision (ray casts
         # use the exact planes, so they cannot see it). A plate resting on four

@@ -279,6 +279,7 @@ class PhysicsWorld:
         material_id: int = 0,
         friction: float = -1.0,
         restitution: float = -1.0,
+        motion: int = 0,  # MOTION_STATIC or MOTION_KINEMATIC
     ) -> int: ...
     def create_convex_hull(
         self,

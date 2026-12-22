@@ -27,6 +27,7 @@ enum class BodySetup : uint8_t {
     Configured,
     CreationProps,
     MaterialOnly,
+    KinematicMesh,
     None,
 };
 
@@ -101,6 +102,15 @@ CreateBodyFromShape(PhysicsWorld &world, const JPH::Shape *shape,
     case BodySetup::MaterialOnly:
         settings->mFriction    = sanitized.config.friction;
         settings->mRestitution = sanitized.config.restitution;
+        break;
+    case BodySetup::KinematicMesh:
+        settings->mFriction    = sanitized.config.friction;
+        settings->mRestitution = sanitized.config.restitution;
+        // A triangle mesh has no volume to compute a mass from. A kinematic body never uses
+        // its mass, but Jolt still sets one up from these.
+        settings->mOverrideMassProperties = JPH::EOverrideMassProperties::MassAndInertiaProvided;
+        settings->mMassPropertiesOverride.mMass    = 1.0f;
+        settings->mMassPropertiesOverride.mInertia = JPH::Mat44::sIdentity();
         break;
     case BodySetup::None:
         break;
@@ -588,7 +598,10 @@ PhysicsWorld::CreateMeshBody(std::span<const float> vertices,
                                std::span<const std::uint32_t> indices, JPH::RVec3 position,
                                JPH::Quat rotation, uint32_t category, uint32_t mask,
                                uint64_t user_data, float friction, float restitution,
-                               uint32_t material_id) {
+                               uint32_t material_id, MotionType motion) {
+    if (motion != MotionType::Static && motion != MotionType::Kinematic) {
+        return std::unexpected(WorldCreationError::InvalidArgument);
+    }
     if (vertices.size() % 3 != 0 || indices.size() % 3 != 0) {
         return std::unexpected(WorldCreationError::InvalidArgument);
     }
@@ -629,7 +642,7 @@ PhysicsWorld::CreateMeshBody(std::span<const float> vertices,
         .rotation  = rotation,
         .config    = {.friction    = friction,
                       .restitution = restitution,
-                      .motionType  = std::to_underlying(MotionType::Static)},
+                      .motionType  = std::to_underlying(motion)},
         .category  = category,
         .mask      = mask,
         .materialId = material_id,
@@ -637,8 +650,11 @@ PhysicsWorld::CreateMeshBody(std::span<const float> vertices,
     };
     // MaterialOnly, like heightfields: static triangle meshes used to ignore
     // friction/restitution entirely and always got Jolt's 0.2 / 0.0.
-    return CreateBodyFromShape(*this, shape.GetPtr(), request, JPH::EMotionType::Static,
-                                  std::to_underlying(ObjectLayer::Static), BodySetup::MaterialOnly);
+    return CreateBodyFromShape(*this, shape.GetPtr(), request,
+                                  static_cast<JPH::EMotionType>(std::to_underlying(motion)),
+                                  std::to_underlying(ObjectLayer::Static),
+                                  motion == MotionType::Kinematic ? BodySetup::KinematicMesh
+                                                                  : BodySetup::MaterialOnly);
 }
 
 std::expected<BodyHandle, Error> PhysicsWorld::CreateHeightfieldBody(
