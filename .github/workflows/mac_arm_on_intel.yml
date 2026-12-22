@@ -34,6 +34,7 @@ jobs:
 
       - name: Build Jolt (arm64)
         run: |
+          python3 tools/patch_jolt.py
           export MACOSX_DEPLOYMENT_TARGET=13.3
           # No LTO: Xcode's linker can't read the bitcode of this newer LLVM.
           cmake -S extern/JoltPhysics/Build -B jolt-build -G Ninja \

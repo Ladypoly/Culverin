@@ -411,6 +411,11 @@ if(DEFINED JOLT_PREBUILT_DIR)
         INTERFACE JPH_DOUBLE_PRECISION JPH_OBJECT_LAYER_BITS=32 JPH_DEBUG_RENDERER
     )
 else()
+    find_package(Python COMPONENTS Interpreter REQUIRED)
+    execute_process(
+        COMMAND "${Python_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/patch_jolt.py" "${JOLT_DIR}"
+        COMMAND_ERROR_IS_FATAL ANY
+    )
     add_subdirectory("${JOLT_DIR}/Build" jolt_physics_build)
 
     if(TARGET Jolt)

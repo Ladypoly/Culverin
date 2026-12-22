@@ -1800,6 +1800,29 @@ class TestComplexShapes(CulverinTestCase):
             world.create_mesh_body(pos=(0, 0, 0), rot=(0, 0, 0, 1), vertices=verts,
                                    indices=array.array("I", [0, 2, 1]), motion=culverin.MOTION_DYNAMIC)
 
+    def test_compound_rests_on_its_lowest_shape(self) -> None:
+        """Contacts of the shapes that are still above the ground must not push out those of the
+        shape that touches it (tools/patch_jolt.py, pd2.9)."""
+        world = culverin.PhysicsWorld(settings={"gravity": (0, -116.0, 0), "max_bodies": 16,
+                                                "penetration_slop": 0.002})
+        world.create_body(pos=(0, -4, 0), size=(5, 4, 5), shape=culverin.SHAPE_BOX,
+                          motion=culverin.MOTION_STATIC, mass=0.0, friction=0.6)
+        points = array.array("f")
+        for low in (0.0, 0.0105):               # two discs, the second one a little higher
+            for y in (low, low + 0.027):
+                for i in range(32):
+                    a = i * math.tau / 32
+                    points.extend((0.4 * math.cos(a), y, 0.4 * math.sin(a)))
+        body = world.create_compound_hull(pos=(0, 0.001, 0), rot=(0, 0, 0, 1), points=points,
+                                          counts=array.array("I", [64, 64]), motion=culverin.MOTION_DYNAMIC,
+                                          mass=10.0, friction=0.5, convex_radius=0.002)
+        world.step(0)
+        start = world.get_position(body)[1] - 0.001
+        for _ in range(960):
+            world.step(1 / 480)
+            self.assertGreater(world.get_position(body)[1] - start, -0.004)
+        self.assertEqual(len(world.get_active_indices()), 0)
+
     def test_convex_hull_convex_radius(self) -> None:
         # The convex radius rounds corners *inside* the hull for collision (ray casts
         # use the exact planes, so they cannot see it). A plate resting on four

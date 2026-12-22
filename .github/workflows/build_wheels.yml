@@ -37,7 +37,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: jolt-install
-          key: jolt-${{ matrix.os }}-${{ runner.arch }}-${{ steps.jolt_hash.outputs.hash }}-v13
+          key: jolt-${{ matrix.os }}-${{ runner.arch }}-${{ steps.jolt_hash.outputs.hash }}-v13-${{ hashFiles('tools/patch_jolt.py') }}
 
       - name: Install deps (Linux)
         if: steps.cache.outputs.cache-hit != 'true' && runner.os == 'Linux'
@@ -83,8 +83,9 @@ jobs:
         if: steps.cache.outputs.cache-hit != 'true'
         shell: bash
         run: |
-          # No source patching: RTTI and warning discipline come from Jolt's
-          # own options (CPP_RTTI_ENABLED defaults OFF upstream; we need it ON
+          if [ "$RUNNER_OS" == "Windows" ]; then python tools/patch_jolt.py; else python3 tools/patch_jolt.py; fi
+          # RTTI and warning discipline come from Jolt's own options
+          # (CPP_RTTI_ENABLED defaults OFF upstream; we need it ON
           # for our extension's RTTI boundary).
           COMMON_CMAKE_ARGS=(
             "-DCPP_RTTI_ENABLED=ON"
