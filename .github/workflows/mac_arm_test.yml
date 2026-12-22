@@ -1,0 +1,44 @@
+# Tests an already built macOS arm64 wheel (artifact of mac_arm_on_intel.yml) on every arm64
+# runner image, so that one free machine of any kind is enough.
+name: Test macOS arm64 wheel
+
+on:
+  push:
+    branches: [ pd2-contact ]
+    paths: [ .github/workflows/mac_arm_test.yml ]
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "Run of mac_arm_on_intel.yml that built the wheel"
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  test:
+    name: Test on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ macos-14, macos-15, macos-26 ]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: mac-arm64-wheel
+          path: dist
+          run-id: ${{ inputs.run_id || '51169831782' }}
+          github-token: ${{ github.token }}
+      - name: Test
+        run: |
+          uname -mrs; sw_vers -productVersion; ls dist
+          uv venv --python 3.13
+          uv pip install dist/*.whl numpy psutil pytest
+          mkdir jail && cp -r tests jail/ && cd jail
+          # test_perf holds timing limits, which depend on the machine
+          ../.venv/bin/python -m pytest tests --ignore=tests/test_perf.py
