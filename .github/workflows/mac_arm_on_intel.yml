@@ -35,8 +35,10 @@ jobs:
       - name: Build Jolt (arm64)
         run: |
           export MACOSX_DEPLOYMENT_TARGET=13.3
+          # No LTO: Xcode's linker can't read the bitcode of this newer LLVM.
           cmake -S extern/JoltPhysics/Build -B jolt-build -G Ninja \
             -DCMAKE_OSX_ARCHITECTURES=arm64 \
+            -DINTERPROCEDURAL_OPTIMIZATION=OFF \
             -DCPP_RTTI_ENABLED=ON -DENABLE_ALL_WARNINGS=OFF -DCMAKE_BUILD_TYPE=Release \
             -DDOUBLE_PRECISION=ON -DDEBUG_RENDERER_IN_DEBUG_AND_RELEASE=ON -DCMAKE_CXX_STANDARD=23 \
             -DCMAKE_INSTALL_PREFIX="$PWD/jolt-install" -DBUILD_SHARED_LIBS=OFF \
