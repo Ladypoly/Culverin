@@ -1,0 +1,97 @@
+# The macOS arm64 wheel for Python 3.13, cross-compiled on an Intel runner in one job.
+# For days when no arm64 runner is free: the build needs none, only the test job does.
+name: macOS arm64 wheel (Intel runner)
+
+on:
+  push:
+    branches: [ pd2-mac-intel ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Cross-build arm64 wheel
+    runs-on: macos-15-intel
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - uses: astral-sh/setup-uv@v7
+
+      - name: LLVM
+        env:
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+        run: |
+          brew list --versions | grep -i "llvm\|ninja" || true
+          brew install --force-bottle ninja || brew list ninja
+          brew install --force-bottle llvm || true
+          for f in llvm llvm@22 llvm@21 llvm@20 llvm@19 llvm@18; do
+            p="$(brew --prefix)/opt/$f"
+            if [ -x "$p/bin/clang++" ]; then echo "LLVM=$p" >> "$GITHUB_ENV"; "$p/bin/clang++" --version; exit 0; fi
+          done
+          echo "::error::no Homebrew LLVM"; exit 1
+
+      - name: Build Jolt (arm64)
+        run: |
+          export MACOSX_DEPLOYMENT_TARGET=13.3
+          cmake -S extern/JoltPhysics/Build -B jolt-build -G Ninja \
+            -DCMAKE_OSX_ARCHITECTURES=arm64 \
+            -DCPP_RTTI_ENABLED=ON -DENABLE_ALL_WARNINGS=OFF -DCMAKE_BUILD_TYPE=Release \
+            -DDOUBLE_PRECISION=ON -DDEBUG_RENDERER_IN_DEBUG_AND_RELEASE=ON -DCMAKE_CXX_STANDARD=23 \
+            -DCMAKE_INSTALL_PREFIX="$PWD/jolt-install" -DBUILD_SHARED_LIBS=OFF \
+            -DTARGET_UNIT_TESTS=OFF -DTARGET_PERFORMANCE_TEST=OFF -DTARGET_SAMPLES=OFF -DTARGET_VIEWER=OFF \
+            -DCMAKE_C_COMPILER="$LLVM/bin/clang" -DCMAKE_CXX_COMPILER="$LLVM/bin/clang++" \
+            -DCMAKE_CXX_FLAGS="-mcpu=apple-m1 -mmacosx-version-min=13.0 -DJPH_OBJECT_LAYER_BITS=32"
+          cmake --build jolt-build --parallel
+          cmake --install jolt-build
+          test "$(lipo -archs jolt-install/lib/libJolt.a)" = arm64
+          echo "JOLT_CMAKE_DIR=$PWD/jolt-install/lib/cmake/Jolt" >> "$GITHUB_ENV"
+
+      - name: Build the wheel (arm64)
+        uses: pypa/cibuildwheel@v4.3.1
+        env:
+          CIBW_ARCHS_MACOS: arm64
+          CIBW_BUILD: "cp313-*"
+          CIBW_BUILD_FRONTEND: "uv"
+          CIBW_ENVIRONMENT_MACOS: >
+            CC=$LLVM/bin/clang
+            CXX=$LLVM/bin/clang++
+            CMAKE_GENERATOR=Ninja MACOSX_DEPLOYMENT_TARGET=13.3
+            CMAKE_ARGS="-DENABLE_SANITIZER=OFF -DCMAKE_BUILD_TYPE=Release -DDOUBLE_PRECISION=ON -DJOLT_PREBUILT_DIR=$JOLT_CMAKE_DIR"
+
+      - name: Inspect
+        run: |
+          mkdir x && cd x && unzip -q ../wheelhouse/*.whl
+          for f in culverin/*.so; do
+            file "$f"; otool -L "$f"; otool -l "$f" | grep -A4 LC_BUILD_VERSION
+            test "$(lipo -archs "$f")" = arm64
+            codesign -dv "$f"
+          done
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mac-arm64-wheel
+          path: wheelhouse/*.whl
+
+  test:
+    name: Test on arm64
+    needs: [build]
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: mac-arm64-wheel
+          path: dist
+
+      - name: Test
+        run: |
+          uv venv --python 3.13
+          uv pip install dist/*.whl numpy psutil pytest
+          mkdir jail && cp -r tests jail/ && cd jail
+          # test_perf holds timing limits, which depend on the machine
+          ../.venv/bin/python -m pytest tests --ignore=tests/test_perf.py
