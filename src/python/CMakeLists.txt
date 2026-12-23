@@ -35,6 +35,7 @@ endfunction()
 # the single extension module after all domain targets have been declared.
 add_subdirectory(characters)
 add_subdirectory(ecs)
+add_subdirectory(fracture)
 add_subdirectory(math)
 add_subdirectory(ragdolls)
 add_subdirectory(soft_bodies)

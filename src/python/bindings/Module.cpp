@@ -13,6 +13,7 @@
 #include "core/Threading.hpp"
 #include "debug/DebugRender.hpp"
 #include "ecs/Ecs.hpp"
+#include "fracture/FractureBinding.hpp"
 #include "jolt/JoltLog.hpp"
 #include "math/Math.hpp"
 #include "physics/ContactListener.hpp"
@@ -753,6 +754,7 @@ static void culverin_free(void *module) {
 static PyMethodDef kModuleMethods[] = {
 
     CPH::Python::FastCallMethod("_dump_schema_json", ModuleDumpSchemaJson),
+    CPH::Python::FastCallMethod("fracture", ModuleFracture),
     CPH::Python::FastCallMethod("mutate_tuple", ModuleMutateTuple),
     {nullptr, nullptr, 0, nullptr}};
 

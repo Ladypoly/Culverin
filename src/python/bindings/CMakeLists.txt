@@ -31,6 +31,7 @@ target_link_libraries(
         culverin_python_physics
         culverin_python_characters
         culverin_python_ecs
+        culverin_python_fracture
         culverin_python_math
         culverin_python_ragdolls
         culverin_python_soft_bodies

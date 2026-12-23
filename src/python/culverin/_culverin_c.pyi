@@ -640,6 +640,43 @@ class MathService:
     def vec3_distance(self, v1: Vec3, v2: Vec3) -> float: ...
     def quat_rotate_vec3_inverse(self, q: Quat, v: Vec3) -> Vec3: ...
 
+class FractureShards(TypedDict):
+    # Packed native arrays: numpy.frombuffer(shards["vertices"], "f8").reshape(-1, 3)
+    # Shard s owns vertices[shard_vertex[s] : shard_vertex[s + 1]], faces and hull points likewise.
+    shard_vertex: bytes  # int32, one more than shards
+    shard_face: bytes  # int32, one more than shards
+    shard_hull: bytes  # int32, one more than shards
+    vertices: bytes  # float64 x, y, z
+    face_start: bytes  # int32 into corners, one more than faces
+    face_source: bytes  # int32, the input triangle or -1 for a cut face
+    corners: bytes  # int32, vertex within the shard
+    weights: bytes  # float32, 3 per corner: weights of the corners of the input triangle
+    hull: bytes  # float32 x, y, z
+    volume: bytes  # float64 per shard
+    center: bytes  # float64 x, y, z, centre of mass
+    part: bytes  # int32 per shard: the part of the mesh it comes from
+    bond_shards: bytes  # int32, 2 per bond
+    bond_kind: bytes  # int32: 0 within a part, 1 at a joint, 2 separate pieces that touch
+    bond_area: bytes  # float64
+    bond_center: bytes  # float64 x, y, z
+    bond_normal: bytes  # float64 x, y, z, from the first shard to the second
+    solid_parts: int  # closed pieces of the input
+    open_parts: int  # pieces that had to be closed first
+
+def fracture(
+    vertices: Buffer,  # float64 x, y, z
+    triangles: Buffer,  # int32
+    pieces: int = 30,  # about this many shards in all, at most 5000
+    random: int = 0,
+    find_parts: bool = True,  # legs, handles and necks come off at their joints
+    seeds: Buffer | None = None,  # float64 x, y, z: cut around these points instead
+    thickness: float = 0.0,  # wall of open pieces, 0: 2% of the size
+    weld: float = 1e-5,  # vertices closer than this share of the size count as one
+    min_volume: float = 0.0,  # shards below this share of the whole join a neighbour
+    hull_points: int = 48,
+    threads: int = 0,  # 0: one per core, at most 8
+    fill_holes: bool = False,  # close open pieces instead of giving them a wall
+) -> FractureShards: ...
 def _dump_schema_json() -> None: ...
 @overload
 def mutate_tuple(target: tuple[Any, ...], index: int, value: object) -> int: ...

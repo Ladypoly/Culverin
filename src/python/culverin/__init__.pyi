@@ -65,6 +65,8 @@ from ._culverin_c import (
     WorldSettings,
     BodyDefinition,
     _dump_schema_json,  # type: ignore
+    FractureShards,
+    fracture,
     mutate_tuple,
 )
 
@@ -134,6 +136,7 @@ __all__ = [
     "_dump_schema_json",
     "euler_to_quat",
     "load_urdf",
+    "fracture",
     "mutate_tuple",
     "parse_urdf",
 ]

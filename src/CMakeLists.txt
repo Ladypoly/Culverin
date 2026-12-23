@@ -22,6 +22,7 @@ add_subdirectory(soft_bodies)
 add_subdirectory(jolt)
 add_subdirectory(math)
 add_subdirectory(debug)
+add_subdirectory(fracture)
 add_subdirectory(physics)
 add_subdirectory(ecs)
 add_subdirectory(vehicles)
@@ -38,6 +39,7 @@ target_sources(
         $<TARGET_OBJECTS:culverin_native_jolt>
         $<TARGET_OBJECTS:culverin_native_math>
         $<TARGET_OBJECTS:culverin_native_debug>
+        $<TARGET_OBJECTS:culverin_native_fracture>
         $<TARGET_OBJECTS:culverin_native_physics>
         $<TARGET_OBJECTS:culverin_native_ecs>
         $<TARGET_OBJECTS:culverin_native_vehicles>

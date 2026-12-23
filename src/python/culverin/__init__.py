@@ -217,6 +217,7 @@ from ._culverin_c import (  # noqa: E402
     SoftBodySharedSettings,
     Vehicle,
     _dump_schema_json,  # type: ignore
+    fracture,
     mutate_tuple,
 )
 
@@ -274,6 +275,7 @@ __all__ = [
     "WheelConfig",
     "_dump_schema_json",
     "euler_to_quat",
+    "fracture",
     "load_urdf",
     "mutate_tuple",
     "parse_urdf",

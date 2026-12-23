@@ -1,0 +1,2 @@
+add_library(culverin_python_fracture OBJECT FractureBinding.cpp FractureBinding.hpp)
+culverin_configure_python_target(culverin_python_fracture)
