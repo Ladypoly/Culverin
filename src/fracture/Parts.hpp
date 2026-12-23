@@ -20,8 +20,9 @@ namespace CPH::Cutting {
 [[nodiscard]] std::vector<Solid> Separate(const Solid &solid);
 
 // Cuts parts off where a thin section meets a thick one: legs, handles, necks, stems, arms.
-// `smallest` is the volume below which something is no part. Returns the number of joints.
-int CutJoints(std::vector<Solid> &parts, double smallest, int threads);
+// `smallest` is the volume below which something is no part; solids below `least` are left
+// alone. Returns the number of joints.
+int CutJoints(std::vector<Solid> &parts, double smallest, double least, int threads);
 
 // `count` points spread evenly through the solid.
 [[nodiscard]] std::vector<V> SpreadInside(const Solid &solid, int count, std::uint64_t random);

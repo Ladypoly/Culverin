@@ -297,6 +297,7 @@ class Cell {
                 s.turned = true;
             }
         }
+        const std::size_t pieces = out.pieces.size();
         std::vector<int> piece(sums.size(), -1);
         for (std::size_t i = 0; i < sums.size(); i++) {
             if (sums[i].to == static_cast<int>(i)) {
@@ -371,6 +372,14 @@ class Cell {
                     k.sample = mid;
                 }
                 out.cuts.push_back({cap.cell, number_, q[0], q[1], q[2]});
+            }
+        }
+        // So thin that rounding decides about the volume (a micrometre far from the origin).
+        for (std::size_t i = pieces; i < out.pieces.size(); i++) {
+            Piece &p = out.pieces[i];
+            if (!(p.volume > smallest)) {
+                p.volume = smallest;
+                p.moment = (p.box.lo + p.box.hi) * (0.5 * smallest);
             }
         }
     }
@@ -776,7 +785,8 @@ const char *Fracture(const FractureInput &in, FractureResult &out) {
     const std::size_t pieces = std::clamp(in.pieces, 1, 5'000);
     int joints = 0;
     if (in.findParts && parts.size() < pieces) {
-        joints = CutJoints(parts, std::max(4e-3, 0.05 / static_cast<double>(pieces)) * whole, threads);
+        const double one = 1.0 / static_cast<double>(pieces);
+        joints = CutJoints(parts, std::max(4e-3, 0.05 * one) * whole, one * whole, threads);
         measure();
     }
     // More parts than pieces wanted: the smallest ones go along whole with a larger one.

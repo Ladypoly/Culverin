@@ -627,6 +627,22 @@ bool CutThrough(Solid &s, const Joint &j, int number) {
     return true;
 }
 
+// No edge that bends inwards: a ball, a brick, a board. Nothing sticks out of those.
+bool Convex(const Solid &s, const Edges &edges) {
+    bool ok = true;
+    const double most = 1e-4 * s.size;
+    edges.Each([&](const auto *a, const auto *b) {
+        ok = ok && b - a == 2;
+        for (int k = 0; k < 2 && ok; k++) {
+            const auto &v = s.tris[a[k].second / 3].v;
+            const int far = s.tris[a[1 - k].second / 3].v[(a[1 - k].second % 3 + 2) % 3];
+            const V n = Cross(s.points[v[1]] - s.points[v[0]], s.points[v[2]] - s.points[v[0]]);
+            ok = Dot(s.points[far] - s.points[v[0]], n) <= most * Length(n);
+        }
+    });
+    return ok;
+}
+
 // Directions to sweep: the axes, the diagonals of the faces and the main axes of the shape.
 std::vector<V> Directions(const Solid &s) {
     std::vector<V> out;
@@ -882,18 +898,22 @@ std::vector<Solid> Separate(const Solid &s) {
     return out;
 }
 
-int CutJoints(std::vector<Solid> &parts, double smallest, int threads) {
+int CutJoints(std::vector<Solid> &parts, double smallest, double least, int threads) {
     int joints = 0;
     std::vector<Solid> done;
     for (Solid &whole : parts) {
         const double volume = Volume(whole);
-        if (volume < 2 * smallest || whole.tris.size() < 12) {
+        if (volume < std::max(2 * smallest, least) || whole.tris.size() < 12) {
+            done.push_back(std::move(whole));
+            continue;
+        }
+        const Edges edges(whole.tris, whole.points.size());
+        if (Convex(whole, edges)) {
             done.push_back(std::move(whole));
             continue;
         }
         const std::vector<V> directions = Directions(whole);
         const std::vector<Sample> samples = Samples(whole, 3000);
-        const Edges edges(whole.tris, whole.points.size());
         std::vector<Sweep> sweeps(directions.size());
         Parallel(directions.size(), whole.tris.size() < 300 ? 2 : threads,
                  [&](std::size_t i) { sweeps[i] = MakeSweep(whole, edges, directions[i], samples); });
